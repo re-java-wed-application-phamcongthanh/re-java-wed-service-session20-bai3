@@ -1,0 +1,45 @@
+### 1. Đăng nhập thành công (User 1)
+# Đăng nhập bằng tài khoản user1 / 123456
+POST http://localhost:8080/api/inventory/auth/login
+Content-Type: application/json
+
+{
+  "username": "user1",
+  "password": "123456"
+}
+
+> {%
+// Lưu access_token và refresh_token để sử dụng ở các bước sau
+client.global.set("user1_access_token", response.body.data.accessToken);
+client.global.set("user1_refresh_token", response.body.data.refreshToken);
+%}
+
+
+### 2. Gọi API thống kê mua hàng (my-summary) bằng Access Token
+# Mong đợi: Trả về mã 200 OK.
+# Dữ liệu tính toán trên Memory (Stream API) mong đợi:
+# total_spent = 1270.0 (1x Laptop (1000) + 2x Mouse (100) + 1x Keyboard (120) + 1x Mouse (50))
+# purchased_items = ["Laptop", "Mouse", "Keyboard"] (danh sách không trùng lặp, không bao gồm Monitor của đơn Pending)
+GET http://localhost:8080/api/inventory/orders/my-summary
+Authorization: Bearer {{user1_access_token}}
+Content-Type: application/json
+
+
+### 3. Đăng xuất khỏi hệ thống
+# Gọi API Đăng xuất để vô hiệu hóa toàn bộ token của user1 trong cơ sở dữ liệu
+POST http://localhost:8080/api/inventory/auth/logout
+Authorization: Bearer {{user1_access_token}}
+Content-Type: application/json
+
+
+### 4. Gọi lại API thống kê bằng token cũ đã bị thu hồi (revoked)
+# Mong đợi: Nhận mã lỗi 401 Unauthorized do token đã bị vô hiệu hóa trong database
+GET http://localhost:8080/api/inventory/orders/my-summary
+Authorization: Bearer {{user1_access_token}}
+Content-Type: application/json
+
+
+### 5. Thử truy xuất API thống kê mà không cung cấp token
+# Mong đợi: Trả về mã lỗi 401 Unauthorized
+GET http://localhost:8080/api/inventory/orders/my-summary
+Content-Type: application/json
